@@ -2,6 +2,7 @@
 
 import pandas as pd
 import re
+import sys
 
 
 # Première fonction
@@ -51,13 +52,15 @@ def nettoyer(df):
     rejets = {}
 
     def rejeter(masque, motif):
+        """Compte les lignes rejetées et les retire du tableau courant."""
         nonlocal resultat
         nombre = int(masque.sum())
         if nombre:
             rejets[motif] = nombre
             resultat = resultat.loc[~masque].copy()
 
-    # Les champs requis sont contrôlés avant toute conversion numérique.
+    # Ordre des contrôles : vide, coordonnées, zone, effectif, date, doublon.
+    # Un effectif vide est donc classé ici dans champ_vide, avant conversion.
     champs_obligatoires = [
         "etablissement", "type", "ville", "latitude", "longitude",
         "effectif", "date_releve",
@@ -139,6 +142,9 @@ def explorer_donnees(df):
 
 
 if __name__ == "__main__":
+
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
 
     df = charger_csv("5_etablissements.csv")
 
