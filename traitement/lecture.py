@@ -66,7 +66,7 @@ def nettoyer(df):
 
     for colonne in ["latitude", "longitude"]:
         texte = resultat[colonne].astype("string").str.replace(",", ".", regex=False)
-        resultat.loc[:, colonne] = pd.to_numeric(texte, errors="coerce")
+        resultat[colonne] = pd.to_numeric(texte, errors="coerce")
     rejeter(resultat[["latitude", "longitude"]].isna().any(axis=1), "coordonnees_illisibles")
 
     hors_france = (
@@ -79,11 +79,11 @@ def nettoyer(df):
     effectif_numerique = pd.to_numeric(texte_effectif, errors="coerce")
     rejeter(effectif_numerique.isna(), "effectif_illisible")
     rejeter(effectif_numerique <= 0, "effectif_negatif_ou_nul")
-    resultat.loc[:, "effectif"] = effectif_numerique.astype("int64")
+    resultat["effectif"] = effectif_numerique.loc[resultat.index].astype("int64")
 
     dates = pd.to_datetime(resultat["date_releve"], errors="coerce", format="mixed")
     rejeter(dates.isna(), "date_illisible")
-    resultat.loc[:, "date_releve"] = dates
+    resultat["date_releve"] = dates.loc[resultat.index]
 
     # On ne déduplique qu'après les contrôles : les relevés d'une autre date restent valides.
     doublons = resultat.duplicated(
@@ -158,5 +158,22 @@ if __name__ == "__main__":
 
     print("\nValeurs non numériques :")
     print(resultat["valeurs_non_numeriques"])
+
+    df_brut = charger_csv("5_etablissements.csv", brut=True)
+    df_propre, rejets = nettoyer(df_brut)
+    total_rejets = sum(rejets.values())
+    taux_rejet = total_rejets / len(df_brut) * 100 if len(df_brut) else 0
+
+    print("\n===== BILAN DU NETTOYAGE =====")
+    print("Lignes lues :", len(df_brut))
+    print("Lignes retenues :", len(df_propre))
+    print("Rejets par motif :", rejets)
+    print("Total des rejets :", total_rejets)
+    print("Taux de rejet :", f"{taux_rejet:.2f}%")
+    print("\nTypes d'établissement :")
+    print(df_propre["type"].value_counts())
+    print("Nombre d'établissements distincts :", df_propre["etablissement"].nunique())
+    points = df_propre[["latitude", "longitude"]].drop_duplicates().shape[0]
+    print("Points géographiques distincts :", points)
 
 
