@@ -45,6 +45,54 @@ def normaliser_textes(df):
     return resultat
 
 
+def nettoyer(df):
+    """Nettoie les lignes et compte chaque rejet selon son premier défaut."""
+    resultat = normaliser_textes(df)
+    rejets = {}
+
+    def rejeter(masque, motif):
+        nonlocal resultat
+        nombre = int(masque.sum())
+        if nombre:
+            rejets[motif] = nombre
+            resultat = resultat.loc[~masque].copy()
+
+    # Les champs requis sont contrôlés avant toute conversion numérique.
+    champs_obligatoires = [
+        "etablissement", "type", "ville", "latitude", "longitude",
+        "effectif", "date_releve",
+    ]
+    rejeter(resultat[champs_obligatoires].isna().any(axis=1), "champ_vide")
+
+    for colonne in ["latitude", "longitude"]:
+        texte = resultat[colonne].astype("string").str.replace(",", ".", regex=False)
+        resultat.loc[:, colonne] = pd.to_numeric(texte, errors="coerce")
+    rejeter(resultat[["latitude", "longitude"]].isna().any(axis=1), "coordonnees_illisibles")
+
+    hors_france = (
+        ~resultat["latitude"].between(41, 52)
+        | ~resultat["longitude"].between(-5, 10)
+    )
+    rejeter(hors_france, "hors_france")
+
+    texte_effectif = resultat["effectif"].astype("string").str.replace(",", ".", regex=False)
+    effectif_numerique = pd.to_numeric(texte_effectif, errors="coerce")
+    rejeter(effectif_numerique.isna(), "effectif_illisible")
+    rejeter(effectif_numerique <= 0, "effectif_negatif_ou_nul")
+    resultat.loc[:, "effectif"] = effectif_numerique.astype("int64")
+
+    dates = pd.to_datetime(resultat["date_releve"], errors="coerce", format="mixed")
+    rejeter(dates.isna(), "date_illisible")
+    resultat.loc[:, "date_releve"] = dates
+
+    # On ne déduplique qu'après les contrôles : les relevés d'une autre date restent valides.
+    doublons = resultat.duplicated(
+        subset=["etablissement", "ville", "date_releve"], keep="first"
+    )
+    rejeter(doublons, "doublon")
+    return resultat.reset_index(drop=True), rejets
+
+
 # Deuxième fonction
 
 def explorer_donnees(df):
