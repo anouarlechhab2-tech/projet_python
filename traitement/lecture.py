@@ -1,15 +1,48 @@
 
 
 import pandas as pd
+import re
 
 
 # Première fonction
-def charger_csv(chemin):
+def charger_csv(chemin, brut=False):
     """
     Charge le fichier CSV et retourne les données.
     """
-    df = pd.read_csv(chemin)
+    if brut:
+        df = pd.read_csv(chemin, dtype=str, keep_default_na=False)
+    else:
+        df = pd.read_csv(chemin)
     return df
+
+
+def normaliser_textes(df):
+    """Nettoie les espaces et harmonise les textes du tableau."""
+    resultat = df.copy()
+    for colonne in resultat.select_dtypes(include=["object", "string"]).columns:
+        resultat.loc[:, colonne] = resultat[colonne].map(
+            lambda valeur: re.sub(r"\s+", " ", valeur).strip()
+            if isinstance(valeur, str) else valeur
+        )
+
+    for colonne in ["etablissement", "ville"]:
+        resultat.loc[:, colonne] = resultat[colonne].map(
+            lambda valeur: valeur.title() if isinstance(valeur, str) else valeur
+        )
+
+    types_attendus = {
+        "ecole primaire": "Ecole primaire",
+        "college": "College",
+        "lycee": "Lycee",
+        "creche": "Creche",
+        "centre de loisirs": "Centre de loisirs",
+    }
+    resultat.loc[:, "type"] = resultat["type"].map(
+        lambda valeur: types_attendus.get(valeur.casefold(), valeur.capitalize())
+        if isinstance(valeur, str) else valeur
+    )
+    resultat = resultat.replace(r"^\s*$", pd.NA, regex=True)
+    return resultat
 
 
 # Deuxième fonction
