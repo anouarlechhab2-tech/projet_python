@@ -185,6 +185,19 @@ def analyser_pm25(donnees):
 
             effectif_brut = ligne.get("effectif")
             if effectif_brut is not None and cle not in etablissements_effectifs:
+                try:
+                    eff = int(float(effectif_brut))
+                    if eff > 0:
+                        etablissements_effectifs[cle] = eff
+                except (TypeError, ValueError):
+                    pass
+
+    return {
+        "heures_depassement": nb_heures,
+        "maximum_pm2_5": round(maximum, 2),
+        "etablissements_concernes": noms_concernes,
+        "eleves_concernes": int(sum(etablissements_effectifs.values())),
+    }
 
 
 if __name__ == "__main__":
