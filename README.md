@@ -10,7 +10,7 @@ Programme d'analyse de données en Python permettant de lire, nettoyer, enrichir
 - **Personne 4 — Yanis KEDDACHE** : Analyses statistiques et classements Pandas (`traitement/analyse.py`)
 - **Personne 5 — Yanis BENAMRANE** : Calculs NumPy et indicateurs de dépassement (`traitement/analyse.py`)
 - **Personne 6 — Alexandre FERON** : Exportation CSV/JSON, intégration dans `main.py` et documentation (`traitement/export.py`, `main.py`, `README.md`)
-- 
+  
 ## Fonctionnalités du programme
 
 1. **Lecture et exploration (`traitement/lecture.py`)** : chargement de `5_etablissements.csv`, diagnostic des dimensions, types, valeurs manquantes et valeurs non numériques.
