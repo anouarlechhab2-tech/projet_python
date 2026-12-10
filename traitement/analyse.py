@@ -1,4 +1,5 @@
 ﻿import pandas as pd
+import numpy as np
 
 POLLUANTS = ["pm10", "pm2_5", "no2"]
 
@@ -114,6 +115,77 @@ def analyser_pandas(df: pd.DataFrame, top_n: int = 5) -> dict:
         },
     }
 
+def analyser_pm25(donnees):
+    """
+    Analyse les relevés PM2,5 avec NumPy à partir d'une liste de dictionnaires
+    ou d'un DataFrame pandas.
+    """
+    if donnees is None:
+        return {
+            "heures_depassement": 0,
+            "maximum_pm2_5": None,
+            "etablissements_concernes": [],
+            "eleves_concernes": 0,
+        }
+
+    if hasattr(donnees, "to_dict"):
+        lignes = donnees.to_dict(orient="records")
+    else:
+        lignes = list(donnees)
+
+    if not lignes:
+        return {
+            "heures_depassement": 0,
+            "maximum_pm2_5": None,
+            "etablissements_concernes": [],
+            "eleves_concernes": 0,
+        }
+
+    valeurs_pm25 = []
+    lignes_valides = []
+
+    for ligne in lignes:
+        brut = ligne.get("pm2_5", ligne.get("pm25"))
+        if brut is None:
+            continue
+        try:
+            val = float(brut)
+        except (TypeError, ValueError):
+            continue
+        if np.isnan(val):
+            continue
+        valeurs_pm25.append(val)
+        lignes_valides.append((ligne, val))
+
+    if not valeurs_pm25:
+        return {
+            "heures_depassement": 0,
+            "maximum_pm2_5": None,
+            "etablissements_concernes": [],
+            "eleves_concernes": 0,
+        }
+
+    pm25 = np.array(valeurs_pm25, dtype=float)
+    depassements = pm25 > 15.0
+    nb_heures = int(np.count_nonzero(depassements))
+    maximum = float(np.max(pm25))
+
+    etablissements_effectifs = {}
+    noms_concernes = []
+
+    for (ligne, _), est_depassement in zip(lignes_valides, depassements):
+        if est_depassement:
+            nom = str(ligne.get("etablissement", "")).strip()
+            ville = str(ligne.get("ville", "")).strip()
+            type_etab = str(ligne.get("type", "")).strip()
+            cle = (nom, ville, type_etab)
+
+            if nom and nom not in noms_concernes:
+                noms_concernes.append(nom)
+
+            effectif_brut = ligne.get("effectif")
+            if effectif_brut is not None and cle not in etablissements_effectifs:
+
 
 if __name__ == "__main__":
     donnees_exemple = pd.DataFrame([
@@ -124,9 +196,13 @@ if __name__ == "__main__":
     ])
 
     resultats = analyser_pandas(donnees_exemple, top_n=5)
+    resultats_numpy = analyser_pm25(donnees_exemple)
 
     print("===== TOP 5 ÉTABLISSEMENTS (PM2,5 MOYEN DÉCROISSANT) =====")
     print(resultats["top_etablissements"].to_string(index=False))
 
     print("\n===== MOYENNES ET MAX PAR TYPE D'ÉTABLISSEMENT =====")
     print(resultats["par_type"].to_string(index=False))
+
+    print("\n===== RÉSULTATS NUMPY (PM2,5) =====")
+    print(resultats_numpy)
